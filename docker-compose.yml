@@ -1,0 +1,26 @@
+services:
+  api:
+    build: .
+    container_name: retail-api
+    env_file: .env
+    environment:
+      DEPLOYMENT_ENV: OCI Compute / Docker
+    command: uvicorn member4_application.api:app --host 0.0.0.0 --port 8000
+    ports: ["8000:8000"]
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./member2_data_science/models:/app/member2_data_science/models
+    restart: unless-stopped
+  dashboard:
+    build: .
+    container_name: retail-dashboard
+    env_file: .env
+    command: streamlit run member4_application/dashboard.py --server.address 0.0.0.0 --server.port 8501
+    ports: ["8501:8501"]
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./member2_data_science/models:/app/member2_data_science/models
+    depends_on: [api]
+    restart: unless-stopped
