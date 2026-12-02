@@ -11,16 +11,25 @@ services:
       - ./data:/app/data
       - ./logs:/app/logs
       - ./member2_data_science/models:/app/member2_data_science/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
   dashboard:
     build: .
     container_name: retail-dashboard
     env_file: .env
+    environment:
+      API_URL: http://api:8000
     command: streamlit run member4_application/dashboard.py --server.address 0.0.0.0 --server.port 8501
     ports: ["8501:8501"]
     volumes:
       - ./data:/app/data
       - ./logs:/app/logs
       - ./member2_data_science/models:/app/member2_data_science/models
-    depends_on: [api]
+    depends_on:
+      api:
+        condition: service_healthy
     restart: unless-stopped
