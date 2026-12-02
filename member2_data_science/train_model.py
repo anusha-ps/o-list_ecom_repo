@@ -8,14 +8,16 @@ from sklearn.pipeline import Pipeline
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
-from shared.paths import FEATURES, MODELS, PROCESSED
+from shared.paths import FEATURES, MODELS, MODEL_FILE, MODEL_METRICS
+
+LEAKY = ["review_score"]
 
 def train():
     df = pd.read_csv(FEATURES)
     if len(df) > 60000:
         df = df.sample(60000, random_state=42)
     y = df.pop("late_delivery").astype(int)
-    X = df
+    X = df.drop(columns=[c for c in LEAKY if c in df])
     numeric = X.select_dtypes("number").columns.tolist()
     categorical = X.select_dtypes(exclude="number").columns.tolist()
     if y.nunique() < 2:
@@ -35,10 +37,15 @@ def train():
                "precision": precision_score(yte, pred, zero_division=0),
                "recall": recall_score(yte, pred, zero_division=0),
                "f1": f1_score(yte, pred, zero_division=0),
-               "roc_auc": roc_auc_score(yte, prob)}
+               "roc_auc": roc_auc_score(yte, prob),
+               "excluded_features": LEAKY}
+    names = model.named_steps["prep"].get_feature_names_out()
+    importances = pd.Series(model.named_steps["rf"].feature_importances_, index=names)
+    importances.index = importances.index.str.replace(r"^(num|cat)__", "", regex=True)
+    metrics["top_feature_importances"] = importances.nlargest(15).round(4).to_dict()
     MODELS.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, MODELS / "late_delivery_model.joblib")
-    (PROCESSED / "model_metrics.json").write_text(json.dumps(metrics, indent=2))
+    joblib.dump(model, MODEL_FILE)
+    MODEL_METRICS.write_text(json.dumps(metrics, indent=2))
     return metrics
 
 if __name__ == "__main__":
