@@ -49,8 +49,8 @@ def test_logs_line_validation():
     assert client.get("/api/pipeline/logs?lines=0").status_code == 422
 
 
-def test_oci_metadata_unavailable_locally():
-    assert client.get("/api/oci/instance").status_code in (200, 503)
+def test_cloud_metadata():
+    assert client.get("/api/cloud/instance").status_code in (200, 503)
 
 
 def test_unknown_route_returns_404():

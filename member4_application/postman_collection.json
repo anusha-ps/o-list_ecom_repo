@@ -464,17 +464,17 @@
       ]
     },
     {
-      "name": "OCI instance metadata",
+      "name": "Cloud instance metadata",
       "request": {
         "method": "GET",
         "url": {
-          "raw": "{{baseUrl}}/api/oci/instance",
+          "raw": "{{baseUrl}}/api/cloud/instance",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
             "api",
-            "oci",
+            "cloud",
             "instance"
           ]
         }

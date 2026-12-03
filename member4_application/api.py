@@ -105,14 +105,36 @@ def model_metrics():
     return read_json(MODEL_METRICS, "Run model training first")
 
 
-@app.get("/api/oci/instance", tags=["deployment"])
+IMDS = "http://169.254.169.254"
+
+
+def aws_instance():
+    token = requests.put(f"{IMDS}/latest/api/token", headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"},
+                         timeout=1).text
+    h = {"X-aws-ec2-metadata-token": token}
+    doc = requests.get(f"{IMDS}/latest/dynamic/instance-identity/document", headers=h, timeout=1)
+    doc.raise_for_status()
+    d = doc.json()
+    return {"provider": "AWS EC2", "instance_id": d["instanceId"], "instance_type": d["instanceType"],
+            "region": d["region"], "availability_zone": d["availabilityZone"], "image_id": d["imageId"],
+            "launched_at": d["pendingTime"],
+            "hostname": requests.get(f"{IMDS}/latest/meta-data/local-hostname", headers=h, timeout=1).text}
+
+
 def oci_instance():
-    try:
-        r = requests.get("http://169.254.169.254/opc/v2/instance/",
-                         headers={"Authorization": "Bearer Oracle"}, timeout=2)
-        r.raise_for_status()
-        m = r.json()
-    except requests.RequestException:
-        raise HTTPException(503, "OCI instance metadata is unavailable (expected when running locally)")
-    return {k: m.get(k) for k in
-            ["availabilityDomain", "region", "id", "displayName", "shape", "lifecycleState", "timeCreated"]}
+    r = requests.get(f"{IMDS}/opc/v2/instance/", headers={"Authorization": "Bearer Oracle"}, timeout=1)
+    r.raise_for_status()
+    m = r.json()
+    return {"provider": "OCI Compute", "instance_id": m.get("id"), "instance_type": m.get("shape"),
+            "region": m.get("region"), "availability_zone": m.get("availabilityDomain"),
+            "image_id": m.get("image"), "launched_at": m.get("timeCreated"), "hostname": m.get("displayName")}
+
+
+@app.get("/api/cloud/instance", tags=["deployment"])
+def cloud_instance():
+    for probe in (aws_instance, oci_instance):
+        try:
+            return probe()
+        except (requests.RequestException, KeyError, ValueError):
+            continue
+    raise HTTPException(503, "Cloud instance metadata is unavailable (expected when running locally)")

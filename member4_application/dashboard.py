@@ -83,6 +83,6 @@ with tab_c:
     l, r = st.columns(2)
     l.subheader("Application details"); l.json(fetch("/api/application") or {})
     r.subheader("Pipeline flow"); r.json(fetch("/api/pipeline/flow") or {})
-    l.subheader("Deployment (OCI instance metadata)"); l.json(fetch("/api/oci/instance") or {})
+    l.subheader("Deployment (cloud instance metadata)"); l.json(fetch("/api/cloud/instance") or {})
     r.subheader("Model metrics"); r.json(fetch("/api/model/metrics") or {})
     st.markdown(f"[Open API Swagger documentation]({public_api}/docs)")

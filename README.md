@@ -1,6 +1,6 @@
 # Retail Order Intelligence & Delivery Risk Analytics
 
-Predicts which Olist orders will arrive after the promised delivery date, with a pipeline that runs every 2 minutes on OCI and an API/dashboard for monitoring it.
+Predicts which Olist orders will arrive after the promised delivery date, with a pipeline that runs every 2 minutes on a cloud VM and an API/dashboard for monitoring it.
 
 ## Business problem
 About 8% of delivered Olist orders arrive late, and late orders average 2.6 review stars against 4.3 for on-time ones. Flagging high-risk orders at purchase time lets the marketplace set better delivery estimates or prioritise those shipments.
@@ -47,28 +47,25 @@ docker compose up --build -d
 ```
 API port 8000; dashboard port 8501.
 
+## Cloud deployment
+The app runs on an AWS EC2 instance (Ubuntu 24.04, t3.small). The same steps work on an OCI Compute VM.
+
+1. Launch an Ubuntu VM with a public IP. Allow inbound TCP 22, 8000 and 8501 from your own IP only.
+2. SSH in and run:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/anusha-ps/o-list_ecom_repo/main/deploy/bootstrap.sh | bash
+   ```
+   This adds swap on small machines, installs Docker, clones the repo, downloads the dataset, starts both containers, runs the pipeline once and installs the cron job.
+3. Open `http://<public-ip>:8000/docs` and `http://<public-ip>:8501`.
+
+On AWS, set the instance metadata hop limit to 2 so the API container can reach the metadata service (`--metadata-options HttpTokens=required,HttpPutResponseHopLimit=2`).
+
 ## Two-minute schedule
-On the OCI VM, from the repository root:
-```bash
-crontab -e
-```
-Add (use the absolute path of your clone):
+The bootstrap script installs this cron entry:
 ```cron
-*/2 * * * * /home/opc/o-list_ecom_repo/member3_cloud_dataops/scheduler.sh
+*/2 * * * * /home/ubuntu/o-list_ecom_repo/member3_cloud_dataops/scheduler.sh
 ```
 Every run does ingestion, preprocessing and EDA, and logs each step with its duration. Model training is skipped when the input CSVs haven't changed; use `--force` to retrain. If a run is still going when the next one starts, the new one is recorded as `SKIPPED`.
-
-## OCI deployment
-1. Create an eligible OCI Compute VM and verify Always Free capacity/eligibility in your tenancy and region.
-2. Install Docker Engine and Docker Compose using official instructions for your VM OS.
-3. Clone the repository; copy CSVs into `data/raw/`.
-4. Copy `.env.example` to `.env`.
-5. Run `docker compose up --build -d`.
-6. Test `curl http://localhost:8000/health`.
-7. Restrict ingress to your team IPs. Do not expose the API/dashboard publicly without authentication.
-8. Capture screenshots of `/docs`, API responses, dashboard, cron configuration and logs.
-
-OCI free capacity and eligibility can vary. Check current terms; do not assume every shape or service is free.
 
 ## API
 | Endpoint | What it returns |
@@ -85,14 +82,14 @@ OCI free capacity and eligibility can vary. Check current terms; do not assume e
 | `GET /api/data/preprocessing` | preprocessing report |
 | `GET /api/analytics/summary` | EDA summary |
 | `GET /api/model/metrics` | model metrics and top features |
-| `GET /api/oci/instance` | OCI instance metadata (503 off-OCI) |
+| `GET /api/cloud/instance` | EC2 or OCI instance metadata: provider, instance type, region, zone (503 off-cloud) |
 
 Import `member4_application/postman_collection.json` into Postman and run the collection. Each request checks its expected status code.
 
 ## Team ownership
 - Member 1: `member1_data_engineering/` — ingestion, joins, cleaning and preprocessing.
 - Member 2: `member2_data_science/` — EDA, features and model.
-- Member 3: `member3_cloud_dataops/` — scheduling, logging, monitoring and OCI deployment.
+- Member 3: `member3_cloud_dataops/` — scheduling, logging, monitoring and cloud deployment.
 - Member 4: `member4_application/` — FastAPI, Streamlit, API tests and documentation.
 - All: integration, code review and final report/video.
 
