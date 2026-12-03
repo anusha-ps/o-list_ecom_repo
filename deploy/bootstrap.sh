@@ -19,7 +19,8 @@ sudo apt-get install -y -q unzip git >/dev/null
 cd "$APP_DIR" && git pull -q
 
 if [ ! -f data/raw/olist_orders_dataset.csv ]; then
-  curl -fsSL -o /tmp/olist.zip https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce
+  # Kaggle can refuse anonymous downloads from cloud IPs; then scp olist.zip to /tmp and rerun
+  [ -f /tmp/olist.zip ] || curl -fsSL -o /tmp/olist.zip https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce
   unzip -o -q /tmp/olist.zip -d data/raw && rm /tmp/olist.zip
 fi
 [ -f .env ] || cp .env.example .env
@@ -45,5 +46,5 @@ sudo docker compose up --build -d
 sudo docker compose exec -T api python -m member3_cloud_dataops.pipeline --force --trigger bootstrap
 
 CRON="*/2 * * * * $APP_DIR/member3_cloud_dataops/scheduler.sh"
-( crontab -l 2>/dev/null | grep -v scheduler.sh; echo "$CRON" ) | crontab -
+{ crontab -l 2>/dev/null | grep -v scheduler.sh || true; echo "$CRON"; } | crontab -
 echo "Done. API: http://${PUBLIC_IP:-<public-ip>}:8000/docs  Dashboard: http://${PUBLIC_IP:-<public-ip>}:8501"
